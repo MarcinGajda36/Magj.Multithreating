@@ -9,8 +9,7 @@
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <Authors>Marcin Gajda</Authors>
     <Description>
-      Library that makes parallel processing easier.
-      Starting point is static method: Magj.Multithreating.ReadExecuteRetire.CreateAsync(...);
+      Library that makes parallel processing easier. Examples: using Magj.Multithreating; semaphoreSlimInstance.ExecuteAsync(...); ReadExecuteRetire.CreateAsync(...);
     </Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Version>2.0.0</Version>
