@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Magj.Multithreating/Magj.Multithreating.csproj" />
+  <Project Path="MultithreatingTests/MultithreatingTests.csproj" />
+</Solution>
