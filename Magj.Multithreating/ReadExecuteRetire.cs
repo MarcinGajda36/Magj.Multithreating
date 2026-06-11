@@ -49,18 +49,18 @@ public sealed class ReadExecuteRetire
         public CancellationToken CancellationToken { get; init; } = CancellationToken.None;
     }
 
-    private sealed class Done() { public static Done Instance { get; } = new Done(); }
+    private sealed class Done() { public static readonly Done Instance = new(); }
     private readonly struct TriggerMessage<TTrigger>(object? doneOrException, TTrigger trigger)
     {
-        public object? DoneOrException { get; } = doneOrException;
-        public TTrigger Trigger { get; } = trigger;
+        public readonly object? DoneOrException = doneOrException;
+        public readonly TTrigger Trigger = trigger;
     }
 
     private readonly struct Message<TTrigger, TValue>(object? doneOrException, TTrigger trigger, TValue value)
     {
-        public object? DoneOrException { get; } = doneOrException;
-        public TTrigger Trigger { get; } = trigger;
-        public TValue Value { get; } = value;
+        public readonly object? DoneOrException = doneOrException;
+        public readonly TTrigger Trigger = trigger;
+        public readonly TValue Value = value;
     }
 
     /// <summary>
