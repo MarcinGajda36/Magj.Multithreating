@@ -49,15 +49,19 @@ public sealed class ReadExecuteRetire
         public CancellationToken CancellationToken { get; init; } = CancellationToken.None;
     }
 
-    private enum MessageKind
+    private sealed class Done() { public static Done Instance { get; } = new Done(); }
+    private readonly struct TriggerMessage<TTrigger>(object? doneOrException, TTrigger trigger)
     {
-        Value = 0,
-        Exception,
-        Done,
+        public object? DoneOrException { get; } = doneOrException;
+        public TTrigger Trigger { get; } = trigger;
     }
 
-    private readonly record struct TriggerMessage<TTrigger>(MessageKind Kind, TTrigger Trigger, Exception? Exception);
-    private readonly record struct Message<TTrigger, TValue>(MessageKind Kind, TTrigger Trigger, TValue Value, Exception? Exception);
+    private readonly struct Message<TTrigger, TValue>(object? doneOrException, TTrigger trigger, TValue value)
+    {
+        public object? DoneOrException { get; } = doneOrException;
+        public TTrigger Trigger { get; } = trigger;
+        public TValue Value { get; } = value;
+    }
 
     /// <summary>
     /// Helper to deal create parallel and order preserving flow.
@@ -169,15 +173,19 @@ public sealed class ReadExecuteRetire
                 {
                     return message switch
                     {
-                        (MessageKind.Value, var trigger, _)
-                            => new Message<TTrigger, TRead>(MessageKind.Value, trigger, await read(trigger, token), null),
-                        (var kind, _, var exception)
-                            => new Message<TTrigger, TRead>(kind, default!, default!, exception),
+                        { DoneOrException: null, Trigger: var trigger }
+                            => new(null, trigger, await read(trigger, token)),
+                        { DoneOrException: Done done }
+                            => new(done, default!, default!),
+                        { DoneOrException: Exception exception }
+                            => new(exception, default!, default!),
+                        _
+                            => UnexpectedMessage<TriggerMessage<TTrigger>, TTrigger, TRead>(message)
                     };
                 }
                 catch (Exception exception)
                 {
-                    return new Message<TTrigger, TRead>(MessageKind.Exception, default!, default!, exception);
+                    return new(exception, default!, default!);
                 }
             },
             new ExecutionDataflowBlockOptions
@@ -187,6 +195,9 @@ public sealed class ReadExecuteRetire
                 TaskScheduler = readOptions.TaskScheduler,
                 CancellationToken = token,
             });
+
+    private static Message<TTrigger, TValue> UnexpectedMessage<TMessage, TTrigger, TValue>(TMessage message)
+        => new(new ArgumentOutOfRangeException(nameof(message), message, "Unexpected message."), default!, default!);
 
     private static TransformBlock<Message<TTrigger, TRead>, Message<TTrigger, TExecute>> CreateExecuteBlock<TTrigger, TRead, TExecute>(
         Func<TTrigger, TRead, CancellationToken, ValueTask<TExecute>> execute,
@@ -199,15 +210,19 @@ public sealed class ReadExecuteRetire
                 {
                     return message switch
                     {
-                        (MessageKind.Value, var trigger, var read, _)
-                            => new Message<TTrigger, TExecute>(MessageKind.Value, trigger, await execute(trigger, read, token), null),
-                        (var kind, _, _, var exception)
-                            => new Message<TTrigger, TExecute>(kind, default!, default!, exception),
+                        { DoneOrException: null, Trigger: var trigger, Value: var read }
+                            => new(null, trigger, await execute(trigger, read, token)),
+                        { DoneOrException: Done done }
+                            => new(done, default!, default!),
+                        { DoneOrException: Exception exception }
+                            => new(exception, default!, default!),
+                        _
+                            => UnexpectedMessage<Message<TTrigger, TRead>, TTrigger, TExecute>(message)
                     };
                 }
                 catch (Exception exception)
                 {
-                    return new Message<TTrigger, TExecute>(MessageKind.Exception, default!, default!, exception);
+                    return new(exception, default!, default!);
                 }
             },
             new ExecutionDataflowBlockOptions
@@ -235,17 +250,17 @@ public sealed class ReadExecuteRetire
 
                     switch (message)
                     {
-                        case (MessageKind.Value, var trigger, var execute, _):
+                        case { DoneOrException: null, Trigger: var trigger, Value: var execute }:
                             await retire(trigger, execute, token);
                             break;
-                        case (MessageKind.Exception, _, _, var exception):
-                            _ = retireCompletionSource.TrySetException(exception!);
-                            break;
-                        case (MessageKind.Done, _, _, _):
+                        case { DoneOrException: Done }:
                             _ = retireCompletionSource.TrySetResult();
                             break;
+                        case { DoneOrException: Exception exception }:
+                            _ = retireCompletionSource.TrySetException(exception);
+                            break;
                         default:
-                            _ = retireCompletionSource.TrySetException(new ArgumentOutOfRangeException(nameof(message), message, "Unrecognized message type"));
+                            _ = retireCompletionSource.TrySetException(new ArgumentOutOfRangeException(nameof(message), message, "Unexpected message."));
                             break;
                     }
                 }
@@ -270,7 +285,7 @@ public sealed class ReadExecuteRetire
         {
             await foreach (var trigger in triggers.WithCancellation(token))
             {
-                if ((await read.SendAsync(new TriggerMessage<TTrigger>(MessageKind.Value, trigger, null), token)) is false)
+                if ((await read.SendAsync(new TriggerMessage<TTrigger>(null, trigger), token)) is false)
                 {
                     return;
                 }
@@ -278,11 +293,11 @@ public sealed class ReadExecuteRetire
         }
         catch (Exception exception)
         {
-            _ = await read.SendAsync(new TriggerMessage<TTrigger>(MessageKind.Exception, default!, exception), token);
+            _ = await read.SendAsync(new TriggerMessage<TTrigger>(exception, default!), token);
         }
         finally
         {
-            _ = await read.SendAsync(new TriggerMessage<TTrigger>(MessageKind.Done, default!, null));
+            _ = await read.SendAsync(new TriggerMessage<TTrigger>(Done.Instance, default!));
         }
     }
 }

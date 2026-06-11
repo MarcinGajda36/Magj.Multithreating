@@ -112,7 +112,7 @@ public class Tests
     }
 
     [Test]
-    public async Task CancelInfinite()
+    public async Task CancelInfiniteOnTimer()
     {
         static async IAsyncEnumerable<int> GetInfinite()
         {
@@ -138,7 +138,41 @@ public class Tests
             },
             async (trigger, fromExecute, token) =>
             {
-                if (trigger == 3)
+                Console.WriteLine("retire, {0}", fromExecute);
+            },
+            new() { CancellationToken = cancellationTokenSource.Token });
+
+        _ = Assert.ThrowsAsync<TaskCanceledException>(() => task);
+    }
+
+    [Test]
+    public async Task CancelInfiniteOnNumber()
+    {
+        static async IAsyncEnumerable<int> GetInfinite()
+        {
+            var number = 1;
+            while (true)
+            {
+                yield return number++;
+            }
+        }
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        var task = ReadExecuteRetire.CreateAsync(
+            GetInfinite(),
+            async (trigger, token) =>
+            {
+                Console.WriteLine("read, {0}", trigger);
+                return trigger.ToString();
+            },
+            (trigger, fromRead, token) =>
+            {
+                Console.WriteLine("execute, {0}", fromRead);
+                return ValueTask.FromResult(int.Parse(fromRead));
+            },
+            async (trigger, fromExecute, token) =>
+            {
+                if (trigger == 100)
                 {
                     await cancellationTokenSource.CancelAsync();
                 }
