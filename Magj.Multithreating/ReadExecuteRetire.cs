@@ -64,7 +64,7 @@ public sealed class ReadExecuteRetire
     }
 
     /// <summary>
-    /// Helper to deal create parallel and order preserving flow.
+    /// Helper for creating parallel and order preserving flow.
     /// The order is preserved only for 'retire' so 'retire' will see messages in exact same order they were triggered, 
     /// but for example if 'execute' has 'MaxDegreeOfParallelism > 1' then 'execute' can happen out of order. 
     /// This is intentional as only 'retire' is suppose to produce side-effect like saving to database.
