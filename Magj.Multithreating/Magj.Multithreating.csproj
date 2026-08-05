@@ -12,7 +12,7 @@
       Library that makes parallel processing easier. Examples: using Magj.Multithreating; semaphoreSlimInstance.ExecuteAsync(...); ReadExecuteRetire.CreateAsync(...);
     </Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>2.0.2</Version>
+    <Version>2.0.3</Version>
     <Copyright>MIT</Copyright>
     <PackageProjectUrl>https://github.com/MarcinGajda36/Magj.Multithreating</PackageProjectUrl>
   </PropertyGroup>

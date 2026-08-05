@@ -105,7 +105,7 @@ public sealed class ReadExecuteRetire
             var readBlock = CreateReadBlock(read, options.Read, token);
             var executeBlock = CreateExecuteBlock(execute, options.Execute, token);
 
-            var retireCompletionSource = new TaskCompletionSource();
+            var retireCompletionSource = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var retireCompletionSourceCancellation = token.Register(static (state, token) => ((TaskCompletionSource)state!).TrySetCanceled(token), retireCompletionSource);
             var retireBlock = CreateRetireBlock(retire, retireCompletionSource, options.Retire, token);
 
